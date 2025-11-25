@@ -1,0 +1,33 @@
+:root {
+  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+
+  /* Запобігаємо "гумовому" ефекту прокрутки на iOS */
+  overscroll-behavior: none;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  /* Забороняємо виділення тексту інтерфейсу, щоб це виглядало як додаток */
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+  background-color: #f0f0f0;
+}
+
+/* Стилі для кнопок та входів */
+input,
+button {
+  font-family: inherit;
+  /* Забороняємо збільшення шрифту при кліку на input в iPhone */
+  font-size: 16px;
+}
+
+/* Прибираємо стандартні аутлайни при фокусі */
+*:focus {
+  outline: none;
+}
