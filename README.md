@@ -49,7 +49,9 @@ checkin (щоденний чек-ін: настрій, енергія, сон)
 
 ```bash
 npm install
-npm run dev
+npm run dev     # застосунок на http://localhost:5173
+npm test        # тести аналітичного ядра (vitest)
+npm run lint    # eslint
 ```
 
 Без налаштованого Supabase застосунок працює в **локальному режимі**: дані лежать у
@@ -76,6 +78,7 @@ src/
     analytics.js   бали сфер, ритм, стріки, тренди, кореляції
     insights.js    цифри → короткі текстові спостереження
     storage/       адаптери сховища (localStorage / Supabase) за спільним інтерфейсом
+    layout.js      геометрія карти: коло сфер і віяло цілей без накладань
     date.js        робота з ISO-датами, тижнями, дедлайнами
   hooks/           useLifeData: єдине джерело правди + оптимістичні мутації
   views/           Dashboard, LifeMap, Goals, Tracker, DataVault
