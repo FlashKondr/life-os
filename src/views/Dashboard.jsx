@@ -130,7 +130,7 @@ export default function Dashboard({ summary, data, days, onDaysChange, actions, 
 
       <Card
         title="Самопочуття"
-        subtitle="Щоденний чек-ін: настрій, енергія, сон"
+        subtitle="Щоденний чек-ін: настрій, енергія, сон. Праворуч — середні за період і зміна до попередньої половини"
         actions={
           <div className="row" style={{ gap: 18 }}>
             <MiniStat label="Настрій" value={checkin.mood.value} delta={checkin.mood.delta} suffix="/10" />

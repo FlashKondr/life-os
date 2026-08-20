@@ -7,10 +7,9 @@ import Inspector from '../components/map/Inspector';
 import { Field, Modal } from '../components/ui/Primitives';
 import { CENTER_LABEL } from '../data/seed';
 import { PALETTE, withAlpha } from '../lib/color';
+import { CENTER_SIZE, areaAngle, fanPositions, goalSize, polar } from '../lib/layout';
 
 const nodeTypes = { center: CenterNode, area: AreaNode, goal: GoalNode };
-const CENTER_SIZE = 190;
-const GOAL_SIZE = 118;
 
 function buildGraph(data, summary, showScores) {
   const scoreByArea = new Map(summary.areas.map((stat) => [stat.area.id, stat.score]));
@@ -54,14 +53,15 @@ function buildGraph(data, summary, showScores) {
   data.goals.forEach((goal) => {
     const area = areaById.get(goal.areaId);
     if (!area) return;
+    const size = goalSize(goal.title);
     nodes.push({
       id: goal.id,
       type: 'goal',
-      position: { x: goal.x - GOAL_SIZE / 2, y: goal.y - GOAL_SIZE / 2 },
+      position: { x: goal.x - size / 2, y: goal.y - size / 2 },
       data: {
         label: goal.title,
         color: area.color,
-        size: GOAL_SIZE,
+        size,
         status: goal.status,
         progress: goal.progress,
         showProgress: showScores,
@@ -82,26 +82,22 @@ function buildGraph(data, summary, showScores) {
 /** Розкладає сфери по колу, а цілі — віялом назовні від своєї сфери. */
 function autoLayout(data, actions) {
   const areas = data.areas.slice().sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0));
-  const radius = 340;
+  const radius = 340 + Math.max(0, areas.length - 8) * 26;
 
   areas.forEach((area, index) => {
-    const angle = (-90 + (360 / areas.length) * index) * (Math.PI / 180);
-    const x = Math.round(Math.cos(angle) * radius);
-    const y = Math.round(Math.sin(angle) * radius);
-    actions.updateArea(area.id, { x, y });
+    const angle = areaAngle(index, areas.length);
+    const center = polar(angle, radius);
+    actions.updateArea(area.id, { x: Math.round(center.x), y: Math.round(center.y) });
 
     const goals = data.goals.filter((goal) => goal.areaId === area.id);
-    const spread = goals.length > 1 ? 58 : 0;
-    const step = goals.length > 1 ? spread / (goals.length - 1) : 0;
-    const distance = area.size / 2 + GOAL_SIZE / 2 + 24;
-
-    goals.forEach((goal, goalIndex) => {
-      const goalAngle = (-90 + (360 / areas.length) * index - spread / 2 + step * goalIndex) * (Math.PI / 180);
-      actions.updateGoal(goal.id, {
-        x: Math.round(x + Math.cos(goalAngle) * distance),
-        y: Math.round(y + Math.sin(goalAngle) * distance),
-      });
+    const positions = fanPositions({
+      center,
+      angleDeg: angle,
+      areaSize: area.size,
+      titles: goals.map((goal) => goal.title),
     });
+
+    goals.forEach((goal, goalIndex) => actions.updateGoal(goal.id, positions[goalIndex]));
   });
 }
 
@@ -125,7 +121,7 @@ export default function LifeMap({ data, summary, actions, selection, onSelection
 
   const onNodeDragStop = useCallback(
     (_event, node) => {
-      const size = node.type === 'area' ? node.data.size : GOAL_SIZE;
+      const size = node.data.size;
       actions.moveNode(node.type, node.id, node.position.x + size / 2, node.position.y + size / 2);
       setDragPositions((current) => {
         const next = { ...current };
@@ -233,12 +229,13 @@ export default function LifeMap({ data, summary, actions, selection, onSelection
                 className="btn btn-primary"
                 disabled={!areaDraft.title.trim()}
                 onClick={() => {
-                  const angle = (-90 + (360 / (data.areas.length + 1)) * data.areas.length) * (Math.PI / 180);
+                  const total = data.areas.length + 1;
+                  const center = polar(areaAngle(data.areas.length, total), 340 + Math.max(0, total - 8) * 26);
                   const created = actions.addArea({
                     title: areaDraft.title.trim(),
                     color: areaDraft.color,
-                    x: Math.round(Math.cos(angle) * 340),
-                    y: Math.round(Math.sin(angle) * 340),
+                    x: Math.round(center.x),
+                    y: Math.round(center.y),
                   });
                   setAreaDraft(null);
                   onSelectionChange({ kind: 'area', id: created.id });

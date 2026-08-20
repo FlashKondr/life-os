@@ -3,6 +3,7 @@ import { EMPTY_DATA } from '../lib/storage/schema';
 import { buildDemoHistory, buildSeed } from '../data/build';
 import { newId } from '../lib/id';
 import { today } from '../lib/date';
+import { fanPositions } from '../lib/layout';
 
 /**
  * Єдине джерело правди для даних життя.
@@ -131,8 +132,16 @@ export function useLifeData(adapter) {
     const addGoal = ({ areaId, title, status: goalStatus = 'idea', progress = 0, targetDate = null, note = '', x, y }) => {
       const area = current().areas.find((a) => a.id === areaId);
       const siblings = current().goals.filter((g) => g.areaId === areaId);
-      const angle = (siblings.length * 47 * Math.PI) / 180;
-      const distance = (area?.size ?? 190) / 2 + 90;
+      const center = { x: area?.x ?? 0, y: area?.y ?? 0 };
+      const outward = (Math.atan2(center.y, center.x) * 180) / Math.PI;
+      const fan = fanPositions({
+        center,
+        angleDeg: outward,
+        areaSize: area?.size ?? 190,
+        titles: [...siblings.map((g) => g.title), title],
+      });
+      const spot = fan[fan.length - 1] ?? center;
+
       const goal = {
         id: newId('goal'),
         areaId,
@@ -141,8 +150,8 @@ export function useLifeData(adapter) {
         progress,
         targetDate,
         note,
-        x: Math.round(x ?? (area?.x ?? 0) + Math.cos(angle) * distance),
-        y: Math.round(y ?? (area?.y ?? 0) + Math.sin(angle) * distance),
+        x: Math.round(x ?? spot.x),
+        y: Math.round(y ?? spot.y),
         sortIndex: siblings.length,
       };
       insert('goals', [goal]);

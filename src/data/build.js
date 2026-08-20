@@ -1,26 +1,7 @@
 import { AREA_BLUEPRINT } from './seed';
 import { newId } from '../lib/id';
 import { addDays, today } from '../lib/date';
-
-const GOAL_SIZE = 118;
-
-function polar(angleDeg, radius) {
-  const a = (angleDeg * Math.PI) / 180;
-  return { x: Math.cos(a) * radius, y: Math.sin(a) * radius };
-}
-
-/** Цілі розкладаємо віялом навколо сфери, назовні від центру карти. */
-function goalPositions(area, count) {
-  const spread = count === 1 ? 0 : 52;
-  const step = count === 1 ? 0 : spread / (count - 1);
-  const start = area.angle - spread / 2;
-  const distance = area.size / 2 + GOAL_SIZE / 2 + 22;
-  return Array.from({ length: count }, (_, i) => {
-    const areaCenter = polar(area.angle, area.radius);
-    const offset = polar(start + step * i, distance);
-    return { x: areaCenter.x + offset.x, y: areaCenter.y + offset.y };
-  });
-}
+import { fanPositions, polar } from '../lib/layout';
 
 export function buildSeed() {
   const areas = [];
@@ -42,7 +23,12 @@ export function buildSeed() {
       sortIndex: index,
     });
 
-    const positions = goalPositions(blueprint, blueprint.goals.length);
+    const positions = fanPositions({
+      center,
+      angleDeg: blueprint.angle,
+      areaSize: blueprint.size,
+      titles: blueprint.goals.map((goal) => goal.title),
+    });
     const goalIdByKey = {};
 
     blueprint.goals.forEach((goal, goalIndex) => {
