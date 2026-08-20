@@ -1,285 +1,178 @@
-/*
-  УВАГА:
-  Якщо ви бачите помилки "Could not resolve..." у цьому вікні чату — це нормально.
-  Чат не має доступу до ваших встановлених бібліотек (npm modules).
-  
-  Цей код ПОВНІСТЮ РОБОЧИЙ для вашого локального проєкту.
-  Просто скопіюйте його у ваш файл src/App.jsx у VS Code.
-*/
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Database, HardDrive, LayoutDashboard, ListChecks, LogOut, Map, Target } from 'lucide-react';
+import AuthScreen from './components/AuthScreen';
+import Dashboard from './views/Dashboard';
+import LifeMap from './views/LifeMap';
+import Goals from './views/Goals';
+import Tracker from './views/Tracker';
+import DataVault from './views/DataVault';
+import { Badge, Banner } from './components/ui/Primitives';
+import { useLifeData } from './hooks/useLifeData';
+import { createLocalAdapter } from './lib/storage/localAdapter';
+import { createSupabaseAdapter } from './lib/storage/supabaseAdapter';
+import { isSupabaseConfigured, supabase } from './lib/supabaseClient';
+import { lifeSummary } from './lib/analytics';
 
-import { useState, useEffect, useCallback } from 'react';
-import ReactFlow, {
-  Background,
-  Controls,
-  applyNodeChanges,
-  Handle,
-  Position
-} from 'reactflow';
-import { createClient } from '@supabase/supabase-js';
-import 'reactflow/dist/style.css';
+const LOCAL_MODE_KEY = 'lifeos.localMode';
 
-// --- НАЛАШТУВАННЯ SUPABASE ---
-// Ваші ключі
-const supabaseUrl = 'https://fexpnichfosetfjvgulu.supabase.co';
-const supabaseKey = 'sb_publishable_oQx5qOZz0F8bJEoomPS9lg_oLpZ5fFZ';
-const supabase = createClient(supabaseUrl, supabaseKey);
+const VIEWS = [
+  { key: 'dashboard', label: 'Дашборд', icon: LayoutDashboard },
+  { key: 'map', label: 'Карта життя', icon: Map },
+  { key: 'goals', label: 'Цілі', icon: Target },
+  { key: 'tracker', label: 'Трекер', icon: ListChecks },
+  { key: 'data', label: 'Дані', icon: Database },
+];
 
-// --- КОМПОНЕНТ СПИСКУ (Вбудований) ---
-const listNodeStyle = {
-  background: '#fff',
-  border: '1px solid #ddd',
-  borderRadius: '8px',
-  padding: '10px',
-  minWidth: '250px',
-  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-  fontFamily: 'sans-serif',
-};
-
-function ListNode({ data, id }) {
-  const [text, setText] = useState('');
-
-  // Якщо items немає, створюємо пустий масив
-  const items = data.items || [];
-
-  const addItem = () => {
-    if (!text) return;
-    const newItems = [...items, { id: Date.now(), text, done: false }];
-    // Зберігаємо зміни
-    if (data.onSave) {
-      data.onSave(id, { ...data, items: newItems });
-    }
-    setText('');
-  };
-
-  const toggleItem = (itemId) => {
-    const newItems = items.map(item =>
-      item.id === itemId ? { ...item, done: !item.done } : item
-    );
-    if (data.onSave) {
-      data.onSave(id, { ...data, items: newItems });
-    }
-  };
-
-  return (
-    <div style={listNodeStyle} className="nodrag">
-      <Handle type="target" position={Position.Top} />
-
-      <div style={{ fontWeight: 'bold', marginBottom: '10px', borderBottom: '1px solid #eee', paddingBottom: '5px' }}>
-        🛒 {data.label || 'Список'}
-      </div>
-
-      <div style={{ maxHeight: '200px', overflowY: 'auto', marginBottom: '10px' }}>
-        {items.map((item) => (
-          <div key={item.id} style={{ display: 'flex', alignItems: 'center', marginBottom: '4px' }}>
-            <input
-              type="checkbox"
-              checked={item.done}
-              onChange={() => toggleItem(item.id)}
-              style={{ marginRight: '8px', cursor: 'pointer' }}
-            />
-            <span style={{ textDecoration: item.done ? 'line-through' : 'none', color: item.done ? '#888' : '#000' }}>
-              {item.text}
-            </span>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ display: 'flex', gap: '5px' }}>
-        <input
-          className="nodrag"
-          type="text"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Додати продукт..."
-          onKeyDown={(e) => e.key === 'Enter' && addItem()}
-          style={{ flex: 1, padding: '4px', border: '1px solid #ccc', borderRadius: '4px' }}
-        />
-        <button onClick={addItem} style={{ cursor: 'pointer', background: '#000', color: '#fff', border: 'none', borderRadius: '4px' }}>
-          +
-        </button>
-      </div>
-
-      <Handle type="source" position={Position.Bottom} />
-    </div>
-  );
-}
-
-// --- НАЛАШТУВАННЯ ТИПІВ НОД ---
-const nodeTypes = {
-  list: ListNode,
-};
-
-// --- ГОЛОВНИЙ КОМПОНЕНТ ---
 export default function App() {
   const [session, setSession] = useState(null);
-  const [nodes, setNodes] = useState([]);
-  const [edges, setEdges] = useState([]);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
+  const [localMode, setLocalMode] = useState(() => localStorage.getItem(LOCAL_MODE_KEY) === '1');
 
-  // 1. Функція збереження даних (передається в ноду)
-  const updateNodeData = async (nodeId, newData) => {
-    // Оновлюємо локально
-    setNodes((nds) =>
-      nds.map((node) => {
-        if (node.id === nodeId) {
-          return { ...node, data: { ...newData, onSave: updateNodeData } };
-        }
-        return node;
-      })
-    );
-
-    // Оновлюємо в базі
-    const { error } = await supabase
-      .from('nodes')
-      .update({ data: newData }) // Зберігаємо весь JSON
-      .eq('id', nodeId);
-
-    if (error) console.error('Помилка збереження:', error);
-  };
-
-  // 2. Завантаження нод
-  const fetchNodes = async (userId) => {
-    const { data, error } = await supabase
-      .from('nodes')
-      .select('*')
-      .eq('user_id', userId);
-
-    if (!error && data) {
-      const flowNodes = data.map(node => ({
-        id: node.id,
-        type: node.type || 'default',
-        position: { x: node.position_x, y: node.position_y },
-        data: {
-          ...node.data,
-          onSave: updateNodeData
-        }
-      }));
-      setNodes(flowNodes);
-    }
-  };
-
-  // 3. Перевірка сесії
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      if (session) fetchNodes(session.user.id);
+    if (!isSupabaseConfigured) return undefined;
+
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setAuthReady(true);
     });
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      if (session) fetchNodes(session.user.id);
-    });
-
-    return () => subscription.unsubscribe();
+    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession));
+    return () => data.subscription.unsubscribe();
   }, []);
 
-  // 4. Логін / Реєстрація
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const useLocal = localMode || !isSupabaseConfigured;
 
-    if (error) {
-      const { error: signUpError } = await supabase.auth.signUp({ email, password });
-      if (signUpError) alert('Помилка: ' + signUpError.message);
-      else alert('Акаунт створено! Ви увійшли.');
-    }
-    setLoading(false);
-  };
-
-  // 5. Додавання ноди
-  const addNode = async () => {
-    if (!session) return;
-
-    const newNodeData = {
-      user_id: session.user.id,
-      type: 'list',
-      position_x: Math.random() * 400 + 100,
-      position_y: Math.random() * 400 + 100,
-      data: {
-        label: 'Список покупок',
-        items: []
-      }
-    };
-
-    const { data, error } = await supabase
-      .from('nodes')
-      .insert([newNodeData])
-      .select();
-
-    if (error) {
-      console.error('Error creating node:', error);
-      alert('Помилка збереження');
-    } else {
-      const createdNode = data[0];
-      setNodes((nds) => nds.concat({
-        id: createdNode.id,
-        type: 'list',
-        position: { x: createdNode.position_x, y: createdNode.position_y },
-        data: {
-          ...createdNode.data,
-          onSave: updateNodeData
-        },
-      }));
-    }
-  };
-
-  const onNodesChange = useCallback(
-    (changes) => setNodes((nds) => applyNodeChanges(changes, nds)),
-    [],
-  );
-
-  // --- ВІДОБРАЖЕННЯ ---
-  if (!session) {
+  if (!authReady) return <div className="loader">Завантаження LifeOS…</div>;
+  if (!useLocal && !session) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', flexDirection: 'column', gap: '20px', fontFamily: 'sans-serif' }}>
-        <h1>LifeOS: Вхід</h1>
-        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '300px' }}>
-          <input
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            style={{ padding: '10px' }}
-          />
-          <input
-            type="password"
-            placeholder="Пароль"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            style={{ padding: '10px' }}
-          />
-          <button type="submit" disabled={loading} style={{ padding: '10px', cursor: 'pointer' }}>
-            {loading ? 'Завантаження...' : 'Увійти / Зареєструватись'}
-          </button>
-        </form>
-      </div>
+      <AuthScreen
+        onLocalMode={() => {
+          localStorage.setItem(LOCAL_MODE_KEY, '1');
+          setLocalMode(true);
+        }}
+      />
     );
   }
 
   return (
-    <div style={{ width: '100vw', height: '100vh', fontFamily: 'sans-serif' }}>
-      <div style={{ position: 'absolute', zIndex: 10, top: 10, left: 10, display: 'flex', gap: '10px' }}>
-        <button onClick={addNode} style={{ padding: '10px', cursor: 'pointer', background: 'white', border: '1px solid #ccc', borderRadius: '4px' }}>
-          + Створити Список
-        </button>
-        <button onClick={() => supabase.auth.signOut()} style={{ padding: '10px', cursor: 'pointer', background: 'white', border: '1px solid #ccc', borderRadius: '4px' }}>Вийти</button>
-      </div>
+    <Workspace
+      key={useLocal ? 'local' : session.user.id}
+      userId={useLocal ? null : session.user.id}
+      userEmail={useLocal ? null : session.user.email}
+      onExitLocalMode={() => {
+        localStorage.removeItem(LOCAL_MODE_KEY);
+        setLocalMode(false);
+      }}
+    />
+  );
+}
 
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={onNodesChange}
-        nodeTypes={nodeTypes}
-        fitView
-      >
-        <Background />
-        <Controls />
-      </ReactFlow>
+function Workspace({ userId, userEmail, onExitLocalMode }) {
+  const adapter = useMemo(() => (userId ? createSupabaseAdapter(userId) : createLocalAdapter()), [userId]);
+  const { data, status, syncError, dismissSyncError, today, actions } = useLifeData(adapter);
+
+  const [view, setView] = useState('dashboard');
+  const [days, setDays] = useState(28);
+  const [selection, setSelection] = useState(null);
+
+  const summary = useMemo(() => lifeSummary(data, { days, endDate: today }), [data, days, today]);
+
+  if (status === 'loading') return <div className="loader">Збираємо твої дані…</div>;
+
+  const openArea = (areaId) => {
+    setSelection({ kind: 'area', id: areaId });
+    setView('map');
+  };
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark">◎</span> LifeOS
+        </div>
+
+        <nav className="nav">
+          {VIEWS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button key={item.key} type="button" data-active={view === item.key} onClick={() => setView(item.key)}>
+                <Icon size={15} /> {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="topbar-right">
+          <Badge tone={adapter.mode === 'supabase' ? 'good' : 'warn'}>
+            {adapter.mode === 'supabase' ? <Database size={12} /> : <HardDrive size={12} />}
+            {adapter.mode === 'supabase' ? userEmail : 'Локальний режим'}
+          </Badge>
+          {adapter.mode === 'supabase' ? (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => supabase.auth.signOut()}>
+              <LogOut size={15} /> Вийти
+            </button>
+          ) : (
+            isSupabaseConfigured && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onExitLocalMode}>
+                <LogOut size={15} /> До входу
+              </button>
+            )
+          )}
+        </div>
+      </header>
+
+      {syncError && (
+        <div style={{ padding: '10px 24px 0' }}>
+          <Banner
+            tone="danger"
+            icon={<AlertTriangle size={16} />}
+            actions={
+              <button type="button" className="btn btn-sm btn-ghost" onClick={dismissSyncError}>
+                Зрозуміло
+              </button>
+            }
+          >
+            Зміни збережено локально, але синхронізація не пройшла: {syncError}
+          </Banner>
+        </div>
+      )}
+
+      <main className="app-body">
+        {view === 'map' ? (
+          <LifeMap
+            data={data}
+            summary={summary}
+            actions={actions}
+            selection={selection}
+            onSelectionChange={setSelection}
+          />
+        ) : (
+          <div className="scroll-area">
+            {view === 'dashboard' && (
+              <Dashboard
+                summary={summary}
+                data={data}
+                days={days}
+                onDaysChange={setDays}
+                actions={actions}
+                onSelectArea={openArea}
+                todayIso={today}
+              />
+            )}
+            {view === 'goals' && <Goals data={data} summary={summary} actions={actions} />}
+            {view === 'tracker' && <Tracker data={data} summary={summary} actions={actions} todayIso={today} />}
+            {view === 'data' && (
+              <DataVault
+                data={data}
+                actions={actions}
+                storageMode={adapter.mode}
+                storageLabel={adapter.label}
+                userEmail={userEmail}
+              />
+            )}
+          </div>
+        )}
+      </main>
     </div>
   );
 }

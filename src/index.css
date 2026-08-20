@@ -1,33 +1,75 @@
-:root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-
-  /* Запобігаємо "гумовому" ефекту прокрутки на iOS */
-  overscroll-behavior: none;
+html,
+body,
+#root {
+  height: 100%;
 }
 
 body {
   margin: 0;
   padding: 0;
-  width: 100vw;
-  height: 100vh;
-  /* Забороняємо виділення тексту інтерфейсу, щоб це виглядало як додаток */
+  font-family: var(--font);
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  overscroll-behavior: none;
+  /* Інтерфейс має відчуватись як застосунок, а не як сторінка */
   user-select: none;
   -webkit-user-select: none;
   overflow: hidden;
-  background-color: #f0f0f0;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Стилі для кнопок та входів */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 input,
-button {
+button,
+select,
+textarea {
   font-family: inherit;
-  /* Забороняємо збільшення шрифту при кліку на input в iPhone */
+  /* iOS не має збільшувати шрифт при фокусі */
   font-size: 16px;
 }
 
-/* Прибираємо стандартні аутлайни при фокусі */
+@media (min-width: 640px) {
+  input,
+  button,
+  select,
+  textarea {
+    font-size: inherit;
+  }
+}
+
 *:focus {
   outline: none;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d6dae1;
+  border-radius: 99px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #c2c8d1;
+  background-clip: content-box;
 }
