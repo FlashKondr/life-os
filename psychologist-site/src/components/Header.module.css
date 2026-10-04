@@ -1,0 +1,143 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background-color: rgba(247, 243, 236, 0.75);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.3s ease, background-color 0.3s ease;
+}
+
+.scrolled {
+  border-bottom-color: var(--c-line);
+  background-color: rgba(247, 243, 236, 0.92);
+}
+
+.inner {
+  min-height: var(--header-h);
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: auto;
+}
+
+.monogram {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+  background-color: var(--c-primary);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 18px;
+  letter-spacing: 0.02em;
+}
+
+.brandText {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.brandText strong {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.brandText small {
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.navLink {
+  position: relative;
+  padding: 8px 14px;
+  border-radius: var(--radius-full);
+  font-size: 15px;
+  color: var(--c-ink-soft);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.navLink:hover {
+  color: var(--c-primary);
+  background-color: var(--c-primary-soft);
+}
+
+.cta {
+  padding: 11px 22px;
+  font-size: 14px;
+  box-shadow: none;
+}
+
+.burger {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-full);
+  background-color: var(--c-surface);
+  color: var(--c-ink);
+}
+
+.mobileMenu {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 24px 28px;
+  border-top: 1px solid var(--c-line);
+  background-color: var(--c-bg);
+}
+
+.mobileMenu nav {
+  display: flex;
+  flex-direction: column;
+}
+
+.mobileMenu nav a {
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--c-line);
+  font-size: 17px;
+}
+
+.mobileMenu .btn,
+.mobileMenu > a:last-child {
+  margin-top: 20px;
+}
+
+@media (max-width: 960px) {
+  .nav,
+  .cta {
+    display: none;
+  }
+
+  .burger {
+    display: inline-flex;
+  }
+
+  .mobileMenuOpen {
+    display: flex;
+  }
+}
+
+@media (max-width: 420px) {
+  .brandText small {
+    display: none;
+  }
+}

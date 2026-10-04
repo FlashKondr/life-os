@@ -1,0 +1,91 @@
+.footer {
+  padding: clamp(48px, 6vw, 72px) 0 32px;
+  background-color: var(--c-primary);
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.brand strong {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 500;
+  color: #fff;
+}
+
+.brand span {
+  font-size: 14px;
+}
+
+.brand a {
+  margin-top: 10px;
+  font-size: 15px;
+  color: #fff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+  align-self: flex-start;
+}
+
+.brand a:hover {
+  border-bottom-color: #fff;
+}
+
+.links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(120px, auto));
+  gap: 10px 36px;
+  font-size: 15px;
+}
+
+.links a:hover {
+  color: #fff;
+}
+
+.toTop {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: var(--radius-full);
+  font-size: 14px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.toTop:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  justify-content: space-between;
+  margin-top: 48px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.footer :global(:focus-visible) {
+  outline-color: #fff;
+}
+
+@media (max-width: 560px) {
+  .links {
+    grid-template-columns: 1fr;
+  }
+}
